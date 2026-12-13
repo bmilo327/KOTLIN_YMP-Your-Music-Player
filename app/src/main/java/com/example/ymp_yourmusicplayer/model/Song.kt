@@ -1,0 +1,11 @@
+package com.example.ymp_yourmusicplayer.model
+
+import android.net.Uri
+
+data class Song(
+    val id: Long,
+    val title: String,
+    val artist: String,
+    val uri: Uri,
+    val duration: Long
+)
