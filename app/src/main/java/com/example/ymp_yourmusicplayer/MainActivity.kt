@@ -4,16 +4,17 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import com.example.ymp_yourmusicplayer.model.MusicRepository
-import com.example.ymp_yourmusicplayer.model.PlayerHolder
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import com.example.ymp_yourmusicplayer.ui.PlayerScreen
 import com.example.ymp_yourmusicplayer.viewmodel.PlaybackViewModel
 import com.example.ymp_yourmusicplayer.viewmodel.PlaybackViewModelFactory
 
+@UnstableApi
 class MainActivity : ComponentActivity() {
-    private val playerHolder by lazy { PlayerHolder(applicationContext) }
-    private val musicRepository by lazy { MusicRepository(applicationContext.contentResolver) }
-    private val viewModel: PlaybackViewModel by viewModels { PlaybackViewModelFactory(playerHolder, musicRepository) }
+
+    private val app: YmpApplication get() = application as YmpApplication
+    private val viewModel: PlaybackViewModel by viewModels { PlaybackViewModelFactory(app.musicRepository, app.playerConnection) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -21,8 +22,8 @@ class MainActivity : ComponentActivity() {
         setContent { PlayerScreen(viewModel = viewModel) }
     }
 
+    @OptIn(UnstableApi::class)
     override fun onDestroy() {
         super.onDestroy()
-        playerHolder.release()
     }
 }

@@ -3,21 +3,23 @@ package com.example.ymp_yourmusicplayer.viewmodel
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.media3.common.MediaItem
-import com.example.ymp_yourmusicplayer.model.PlayerHolder
 import androidx.media3.common.Player
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import com.example.ymp_yourmusicplayer.model.Song
 import com.example.ymp_yourmusicplayer.model.MusicRepository
+import com.example.ymp_yourmusicplayer.model.PlayerConnection
 
+@UnstableApi
 class PlaybackViewModel(
-    private val playerHolder: PlayerHolder,
-    private val musicRepository: MusicRepository
+    private val musicRepository: MusicRepository,
+    private val playerConnection: PlayerConnection
 ): ViewModel() {
 
     private val _isPlaying = MutableStateFlow(false)
@@ -36,68 +38,68 @@ class PlaybackViewModel(
     val duration: StateFlow<Long> = _duration.asStateFlow()
 
     init {
-        playerHolder.player.addListener(object: Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                _isPlaying.value = isPlaying
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) {
-                    val durationMs = playerHolder.player.duration
-                    _duration.value = if (durationMs > 0) durationMs else 0L
+        playerConnection.connect { controller ->
+            controller.addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    _isPlaying.value = isPlaying
                 }
-            }
-        })
 
-        viewModelScope.launch {
-            while (true) {
-                if (playerHolder.player.isPlaying) {
-                    _currentPosition.value = playerHolder.player.currentPosition
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY) {
+                        val durationMs = controller.duration
+                        _duration.value = if (durationMs > 0) durationMs else 0L
+                    }
                 }
-                delay(500)
+
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    val currentIndex = controller.currentMediaItemIndex
+                    _currentSong.value = _songs.value.getOrNull(currentIndex)
+                }
+            })
+
+            viewModelScope.launch {
+                while (true) {
+                    if (controller.isPlaying) {
+                        _currentPosition.value = controller.currentPosition
+                    }
+                    delay(250)
+                }
             }
         }
 
-        viewModelScope.launch(Dispatchers.IO) {
-            val songList = musicRepository.getSongs()
-            _songs.value = songList
-        }
+        loadSongs()
     }
     fun play(song: Song) {
+        val list = _songs.value
+        val index = list.indexOfFirst { it.id == song.id }
+        if (index == -1) return
+
         _currentSong.value = song
-        val mediaItem = MediaItem.fromUri(song.uri)
 
-        playerHolder.player.setMediaItem(mediaItem)
-        playerHolder.player.prepare()
-        playerHolder.player.play()
+        val mediaItems = list.map { MediaItem.fromUri(it.uri) }
+        playerConnection.controller?.apply {
+            setMediaItems(mediaItems, index, 0L)
+            prepare()
+            play()
+        }
     }
-
-    fun prepare(uri: Uri) {
-        if (playerHolder.player.mediaItemCount == 0) {
-            val mediaItem = MediaItem.fromUri(uri)
-            playerHolder.player.setMediaItem(mediaItem)
-            playerHolder.player.prepare()
+    fun togglePlayPause() {
+        playerConnection.controller?.apply {
+            if (isPlaying) pause() else play()
         }
     }
 
     fun seekTo(position: Long) {
-        playerHolder.player.seekTo(position)
-        _currentPosition.value = position
-    }
-
-    fun togglePlayPause() {
-        if (playerHolder.player.isPlaying) {
-            playerHolder.player.pause()
-        } else {
-            playerHolder.player.play()
+        playerConnection.controller?.apply {
+            seekTo(position)
+            _currentPosition.value = position
         }
     }
 
-    fun onPlayPauseClick(song: Song) {
-        if (playerHolder.player.mediaItemCount == 0) {
-            play(song)
-        } else {
-            togglePlayPause()
+    fun loadSongs() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val songList = musicRepository.getSongs()
+            _songs.value = songList
         }
     }
 }
