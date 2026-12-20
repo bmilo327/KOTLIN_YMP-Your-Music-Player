@@ -1,19 +1,32 @@
 package com.example.ymp_yourmusicplayer.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,22 +34,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import com.example.ymp_yourmusicplayer.viewmodel.PlaybackViewModel
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
 
 enum class YmpDestination(val label: String, val icon: ImageVector) {
     Songs("Songs", Icons.Default.QueueMusic),
@@ -50,6 +51,7 @@ enum class YmpDestination(val label: String, val icon: ImageVector) {
 fun YmpApp(viewModel: PlaybackViewModel) {
     var selected by remember { mutableStateOf(YmpDestination.Songs) }
     var searchQuery by remember { mutableStateOf("") }
+    var showFullPlayer by rememberSaveable { mutableStateOf(false) }
     val isPlaying by viewModel.isPlaying.collectAsState()
     val currentPosition by viewModel.currentPosition.collectAsState()
     val duration by viewModel.duration.collectAsState()
@@ -66,15 +68,16 @@ fun YmpApp(viewModel: PlaybackViewModel) {
         },
         bottomBar = {
             Column {
-                if (currentSong != null) {
+                val song = currentSong
+                if (song != null) {
                     HorizontalDivider()
-                    PlayerControls(
-                        currentSong = currentSong,
+                    MiniPlayer(
+                        currentSong = song,
                         isPlaying = isPlaying,
                         currentPosition = currentPosition,
                         duration = duration,
                         onPlayPauseClick = { viewModel.togglePlayPause() },
-                        onSeek = { viewModel.seekTo(it) }
+                        onClick = { showFullPlayer = true }
                     )
                 }
                 NavigationBar {
@@ -105,6 +108,22 @@ fun YmpApp(viewModel: PlaybackViewModel) {
             }
         }
     }
+
+    val fullSong = currentSong
+    if ( showFullPlayer && fullSong != null) {
+        FullPlayerScreen(
+            currentSong = fullSong,
+            isPlaying = isPlaying,
+            currentPosition = currentPosition,
+            duration = duration,
+            onPlayPauseClick = { viewModel.togglePlayPause() },
+            onSeek = { viewModel.seekTo(it) },
+            onNext = { viewModel.skipNext() },
+            onPrevious = { viewModel.skipPrevious() },
+            onClose = { showFullPlayer = false }
+        )
+    }
+
 }
 
 @Composable

@@ -172,6 +172,14 @@ class PlaybackViewModel(
         }
     }
 
+    fun skipNext() {
+        playerConnection.controller?.seekToNextMediaItem()
+    }
+
+    fun skipPrevious() {
+        playerConnection.controller?.seekToPreviousMediaItem()
+    }
+
     override fun onCleared() {
         super.onCleared()
 
