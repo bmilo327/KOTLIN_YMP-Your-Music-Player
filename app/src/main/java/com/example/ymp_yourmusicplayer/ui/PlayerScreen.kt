@@ -34,7 +34,7 @@ import androidx.media3.common.util.UnstableApi
 
 @Composable
 @UnstableApi
-fun PlayerScreen(viewModel: PlaybackViewModel) {
+fun PlayerScreen(viewModel: PlaybackViewModel, searchQuery: String = "") {
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -66,26 +66,34 @@ fun PlayerScreen(viewModel: PlaybackViewModel) {
         permissionLauncher.launch(permissionsToRequest.toTypedArray())
     }
 
-    val isPlaying by viewModel.isPlaying.collectAsState()
-    val currentPosition by viewModel.currentPosition.collectAsState()
-    val duration by viewModel.duration.collectAsState()
-
     val songs by viewModel.songs.collectAsState()
-    val currentSong by viewModel.currentSong.collectAsState()
+
+    val filteredSongs = remember(
+        songs,
+        searchQuery
+    ) {
+        if (searchQuery.isBlank()) {
+            songs
+        } else {
+            songs.filter { song ->
+                song.title.contains(searchQuery, ignoreCase = true) || song.artist.contains(searchQuery, ignoreCase = true)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
-        if (songs.isEmpty()) {
+        if (filteredSongs.isEmpty()) {
             Text(
-                text = "Nincs zene a telefonon!",
+                text = if (searchQuery.isBlank()) "No songs!" else "No result",
                 modifier = Modifier.padding(16.dp)
             )
         } else {
             LazyColumn(
                 modifier = Modifier.weight(1f)
             ) {
-                items(songs, key = {it.id}) {
+                items(filteredSongs, key = {it.id}) {
                         song -> Column(
                     modifier = Modifier.fillMaxWidth().clickable{
                         viewModel.play(song)
@@ -99,17 +107,6 @@ fun PlayerScreen(viewModel: PlaybackViewModel) {
                 }
             }
         }
-
-        HorizontalDivider()
-
-        PlayerControls(
-            currentSong = currentSong,
-            isPlaying = isPlaying,
-            currentPosition = currentPosition,
-            duration = duration,
-            onPlayPauseClick = { viewModel.togglePlayPause() },
-            onSeek = { viewModel.seekTo(it) }
-        )
     }
 }
 

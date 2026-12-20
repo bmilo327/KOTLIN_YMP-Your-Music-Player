@@ -15,12 +15,15 @@ import kotlinx.coroutines.Dispatchers
 import com.example.ymp_yourmusicplayer.model.Song
 import com.example.ymp_yourmusicplayer.model.MusicRepository
 import com.example.ymp_yourmusicplayer.model.PlayerConnection
+import com.example.ymp_yourmusicplayer.model.PlayerStateStore
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 @UnstableApi
 class PlaybackViewModel(
     private val musicRepository: MusicRepository,
-    private val playerConnection: PlayerConnection
+    private val playerConnection: PlayerConnection,
+    private val playerStateStore: PlayerStateStore
 ): ViewModel() {
 
     private val _isPlaying = MutableStateFlow(false)
@@ -38,13 +41,26 @@ class PlaybackViewModel(
     private val _duration = MutableStateFlow(0L)
     val duration: StateFlow<Long> = _duration.asStateFlow()
 
+    private var savedState: Pair<Long, Long>? = null
+    private var saveTickCounter = 0
+
     init {
+        viewModelScope.launch {
+            savedState = withContext(Dispatchers.IO) { playerStateStore.load() }
+            playerConnection.controller?.let { tryRestoreSaved(it) }
+        }
+
         playerConnection.connect { controller ->
             syncStateFromController(controller)
+            tryRestoreSaved(controller)
 
             controller.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     _isPlaying.value = isPlaying
+
+                    if (!isPlaying) {
+                        viewModelScope.launch { saveCurrentState() }
+                    }
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -64,6 +80,11 @@ class PlaybackViewModel(
                 while (true) {
                     if (controller.isPlaying) {
                         _currentPosition.value = controller.currentPosition
+                        saveTickCounter++
+                        if (saveTickCounter >= 20) {
+                            saveTickCounter = 0
+                            saveCurrentState()
+                        }
                     }
                     delay(250)
                 }
@@ -84,6 +105,25 @@ class PlaybackViewModel(
         }
     }
 
+    private fun tryRestoreSaved(controller: Player) {
+        val saved = savedState ?: return
+
+        if (controller.mediaItemCount > 0) return
+
+        val (songId, position) = saved
+        val list = _songs.value
+        val index = list.indexOfFirst { it.id == songId }
+        if (index == -1) return
+
+        val song = list[index]
+        _currentSong.value = song
+        _currentPosition.value = position
+
+        val mediaItems = list.map { MediaItem.fromUri(it.uri) }
+        controller.setMediaItems(mediaItems, index, position)
+        controller.prepare()
+    }
+
     fun loadSongs() {
         viewModelScope.launch(Dispatchers.IO) {
             val songList = musicRepository.getSongs()
@@ -95,12 +135,22 @@ class PlaybackViewModel(
         }
     }
 
+    private suspend fun saveCurrentState() {
+        val song = _currentSong.value ?: return
+        val position = playerConnection.controller?.currentPosition ?: 0L
+        playerStateStore.save(song.id, position)
+    }
+
     fun play(song: Song) {
         val list = _songs.value
         val index = list.indexOfFirst { it.id == song.id }
         if (index == -1) return
 
         _currentSong.value = song
+
+        viewModelScope.launch {
+            playerStateStore.save(song.id, 0L)
+        }
 
         val mediaItems = list.map { MediaItem.fromUri(it.uri) }
         playerConnection.controller?.apply {
@@ -124,6 +174,16 @@ class PlaybackViewModel(
 
     override fun onCleared() {
         super.onCleared()
+
+        val song = _currentSong.value
+        val position = playerConnection.controller?.currentPosition ?: 0L
+
         playerConnection.release()
+
+        if (song != null) {
+            runBlocking {
+                playerStateStore.save(song.id, position)
+            }
+        }
     }
 }
