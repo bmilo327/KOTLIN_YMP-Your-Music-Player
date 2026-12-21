@@ -39,6 +39,10 @@ import coil.compose.AsyncImage
 import com.example.ymp_yourmusicplayer.model.DefaultIconSet
 import com.example.ymp_yourmusicplayer.model.Song
 import com.example.ymp_yourmusicplayer.model.getAlbumArtUri
+import androidx.media3.common.Player
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
 
 @Composable
 fun FullPlayerScreen(
@@ -46,10 +50,14 @@ fun FullPlayerScreen(
     isPlaying: Boolean,
     currentPosition: Long,
     duration: Long,
+    isShuffleEnabled: Boolean,
+    repeatMode: Int,
     onPlayPauseClick: () -> Unit,
     onSeek: (Long) -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
     onClose: () -> Unit
 ) {
     var sliderPosition by remember { mutableStateOf<Float?>(null) }
@@ -87,7 +95,7 @@ fun FullPlayerScreen(
                         IconButton(onClick = onClose) {
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
-                                contentDescription = "Bezárás"
+                                contentDescription = "Close"
                             )
                         }
                     }
@@ -138,15 +146,27 @@ fun FullPlayerScreen(
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(24.dp)
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
+                            IconButton(onClick = onToggleShuffle) {
+                                Icon(
+                                    imageVector = Icons.Default.Shuffle,
+                                    contentDescription = "Random order",
+                                    tint = if (isShuffleEnabled) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+
                             IconButton(
                                 onClick = onPrevious,
                                 modifier = Modifier.size(56.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SkipPrevious,
-                                    contentDescription = "Előző",
+                                    contentDescription = "Previous",
                                     modifier = Modifier.size(36.dp)
                                 )
                             }
@@ -159,7 +179,7 @@ fun FullPlayerScreen(
                                     if (isPlaying) DefaultIconSet.pause else DefaultIconSet.play
                                 Icon(
                                     imageVector = icon,
-                                    contentDescription = if (isPlaying) "Szünet" else "Lejátszás",
+                                    contentDescription = if (isPlaying) "Stop" else "Play",
                                     modifier = Modifier.size(40.dp)
                                 )
                             }
@@ -170,8 +190,30 @@ fun FullPlayerScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SkipNext,
-                                    contentDescription = "Következő",
+                                    contentDescription = "Next",
                                     modifier = Modifier.size(36.dp)
+                                )
+                            }
+
+                            IconButton(onClick = onCycleRepeat) {
+                                val repeatIcon = if (repeatMode == Player.REPEAT_MODE_ONE) {
+                                    Icons.Default.RepeatOne
+                                } else {
+                                    Icons.Default.Repeat
+                                }
+                                val repeatTint = if (repeatMode != Player.REPEAT_MODE_OFF) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                                Icon(
+                                    imageVector = repeatIcon,
+                                    contentDescription = when (repeatMode) {
+                                        Player.REPEAT_MODE_ONE -> "Repeat one"
+                                        Player.REPEAT_MODE_ALL -> "Repeat all"
+                                        else -> "Repeat off"
+                                    },
+                                    tint = repeatTint
                                 )
                             }
                         }

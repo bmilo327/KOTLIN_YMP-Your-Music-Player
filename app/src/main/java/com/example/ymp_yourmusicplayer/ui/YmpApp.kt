@@ -56,6 +56,8 @@ fun YmpApp(viewModel: PlaybackViewModel) {
     val currentPosition by viewModel.currentPosition.collectAsState()
     val duration by viewModel.duration.collectAsState()
     val currentSong by viewModel.currentSong.collectAsState()
+    val isShuffleEnabled by viewModel.isShuffleEnabled.collectAsState()
+    val repeatMode by viewModel.repeatMode.collectAsState()
 
     Scaffold(
         topBar = {
@@ -116,10 +118,14 @@ fun YmpApp(viewModel: PlaybackViewModel) {
             isPlaying = isPlaying,
             currentPosition = currentPosition,
             duration = duration,
+            isShuffleEnabled = isShuffleEnabled,
+            repeatMode = repeatMode,
             onPlayPauseClick = { viewModel.togglePlayPause() },
             onSeek = { viewModel.seekTo(it) },
             onNext = { viewModel.skipNext() },
             onPrevious = { viewModel.skipPrevious() },
+            onToggleShuffle = { viewModel.toggleShuffle() },
+            onCycleRepeat = { viewModel.cycleRepeatMode() },
             onClose = { showFullPlayer = false }
         )
     }

@@ -41,6 +41,12 @@ class PlaybackViewModel(
     private val _duration = MutableStateFlow(0L)
     val duration: StateFlow<Long> = _duration.asStateFlow()
 
+    private val _isShuffleEnabled = MutableStateFlow(false)
+    val isShuffleEnabled: StateFlow<Boolean> = _isShuffleEnabled.asStateFlow()
+
+    private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
+    val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
+
     private var savedState: Pair<Long, Long>? = null
     private var saveTickCounter = 0
 
@@ -74,6 +80,14 @@ class PlaybackViewModel(
                     val currentIndex = controller.currentMediaItemIndex
                     _currentSong.value = _songs.value.getOrNull(currentIndex)
                 }
+
+                override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                    _isShuffleEnabled.value = shuffleModeEnabled
+                }
+
+                override fun onRepeatModeChanged(repeatMode: Int) {
+                    _repeatMode.value = repeatMode
+                }
             })
 
             viewModelScope.launch {
@@ -98,6 +112,8 @@ class PlaybackViewModel(
         _isPlaying.value = controller.isPlaying
         _currentPosition.value = controller.currentPosition
         _duration.value = if (controller.duration > 0) controller.duration else 0L
+        _isShuffleEnabled.value = controller.shuffleModeEnabled
+        _repeatMode.value = controller.repeatMode
 
         val currentUri = controller.currentMediaItem?.localConfiguration?.uri
         if (currentUri != null) {
@@ -178,6 +194,22 @@ class PlaybackViewModel(
 
     fun skipPrevious() {
         playerConnection.controller?.seekToPreviousMediaItem()
+    }
+
+    fun toggleShuffle() {
+        playerConnection.controller?.apply {
+            shuffleModeEnabled = !shuffleModeEnabled
+        }
+    }
+
+    fun cycleRepeatMode() {
+        playerConnection.controller?.apply {
+            repeatMode = when (repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
     }
 
     override fun onCleared() {
